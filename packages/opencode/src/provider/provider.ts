@@ -919,7 +919,7 @@ export namespace Provider {
         context: iife(() => {
           // Override stale context window data from models.dev for GitHub Copilot Claude models.
           // Anthropic official context windows: https://docs.anthropic.com/en/docs/about-claude/models
-          if (m.api.npm === "@ai-sdk/github-copilot") {
+          if (provider.id === "github-copilot") {
             const contextOverrides: Record<string, number> = {
               "claude-opus-4.6": 1_000_000,
               "claude-opus-4-6": 1_000_000,
@@ -937,7 +937,28 @@ export namespace Provider {
           }
           return model.limit.context
         }),
-        input: model.limit.input,
+        input: iife(() => {
+          // For GitHub Copilot Claude models, models.dev reports input=128k which is stale.
+          // Setting input to undefined makes isOverflow() fall back to the correct
+          // `context - maxOutputTokens` path, using our overridden context value above.
+          if (provider.id === "github-copilot") {
+            const contextOverrides: Record<string, number> = {
+              "claude-opus-4.6": 1_000_000,
+              "claude-opus-4-6": 1_000_000,
+              "claude-sonnet-4.6": 1_000_000,
+              "claude-sonnet-4-6": 1_000_000,
+              "claude-opus-4.5": 200_000,
+              "claude-opus-4-5": 200_000,
+              "claude-sonnet-4.5": 200_000,
+              "claude-sonnet-4-5": 200_000,
+              "claude-haiku-4.5": 200_000,
+              "claude-haiku-4-5": 200_000,
+            }
+            const override = Object.entries(contextOverrides).find(([k]) => model.id.includes(k))
+            if (override) return undefined
+          }
+          return model.limit.input
+        }),
         output: model.limit.output,
       },
       capabilities: {
